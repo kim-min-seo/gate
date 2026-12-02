@@ -15,6 +15,10 @@ public class Seat {
     public Seat(String label, Slot slot) { this.label = label; this.slot = slot; }
     public Long getId() { return id; }
     public String getLabel() { return label; }
+    public int getRowNumber() {
+        if(label==null || !label.matches("\\d{1,3}-[A-Z]")) return Integer.MAX_VALUE;
+        return Integer.parseInt(label.substring(0,label.indexOf('-')));
+    }
     public Slot getSlot() { return slot; }
     public boolean isReserved() { return reserved; }
     public void reserve() { reserved = true; }

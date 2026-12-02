@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="ko" xmlns:th="http://www.thymeleaf.org"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>결제 | Gate</title><link rel="stylesheet" th:href="@{/css/style.css}"><script src="https://js.tosspayments.com/v2/standard"></script></head><body><main class="container"><nav class="nav"><b class="brand">GATE<span>.</span></b><a href="/slots">예약으로 돌아가기</a></nav><p class="eyebrow">SECURE TEST PAYMENT</p><h1>예약 결제</h1><section class="card"><p><b th:text="${slot.name}">10시 입장</b></p><p>선택 좌석 <b th:text="${#lists.size(seatIds)} + '개'">1개</b></p><p class="price" th:text="${amount} + '원'">10,000원</p><p class="notice">토스페이먼츠 테스트 결제입니다. 실제 금액은 청구되지 않습니다.</p><button class="primary-button" type="button" id="pay-button">테스트 결제창 열기</button><p id="payment-error" class="status" style="display:none"></p></section></main><script th:inline="javascript">
+<!DOCTYPE html><html lang="ko" xmlns:th="http://www.thymeleaf.org"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>결제 | Gate</title><link rel="stylesheet" th:href="@{/css/style.css}"><script src="https://js.tosspayments.com/v2/standard"></script></head><body><main class="container"><nav class="nav"><b class="brand">GATE<span>.</span></b><a href="/slots">예약으로 돌아가기</a></nav><p class="eyebrow">SECURE TEST PAYMENT</p><h1>예약 결제</h1><section class="card"><p><b th:text="${slot.name}">10시 입장</b></p><p class="seat-help" th:text="${#temporals.format(slot.startsAt, 'yyyy.MM.dd (E) HH:mm')}">예약 일시</p><p>선택 좌석 <b th:text="${#lists.size(seatIds)} + '개'">1개</b></p><p class="checkout-seats" th:text="${#strings.listJoin(seatLabels, ', ')}">좌석 번호</p><p class="price" th:text="${#numbers.formatInteger(amount, 1, 'COMMA')} + '원'">10,000원</p><p class="notice">토스페이먼츠 테스트 결제입니다. 실제 금액은 청구되지 않습니다.</p><button class="primary-button" type="button" id="pay-button" disabled>결제 준비 중...</button><p id="payment-error" role="alert" class="error" style="display:none"></p></section></main><script th:inline="javascript">
 const clientKey = /*[[${@environment.getProperty('TOSS_CLIENT_KEY')}]]*/ '';
 const orderId = /*[[${orderId}]]*/ '';
 const amount = /*[[${amount}]]*/ 0;
@@ -12,6 +12,7 @@ async function preparePayment() {
     // customerKey는 2~50자여야 하므로 주문번호 전체를 넣지 않는다.
     widgets = tossPayments.widgets({customerKey: /*[[${customerKey}]]*/ 'ANONYMOUS'});
     await widgets.setAmount({currency: 'KRW', value: amount});
+    button.disabled=false;button.textContent='테스트 결제창 열기';
   } catch (error) {
     button.disabled = true;
     button.textContent = '결제 준비 실패';

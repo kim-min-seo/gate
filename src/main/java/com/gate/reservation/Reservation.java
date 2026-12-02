@@ -42,5 +42,6 @@ public class Reservation {
     public LocalDateTime getExpiresAt() { return expiresAt; }
     public boolean isExpired() { return status == ReservationStatus.HELD && expiresAt != null && expiresAt.isBefore(LocalDateTime.now()); }
     public void cancel() { this.status = ReservationStatus.CANCELLED; }
+    public void expire() { this.status = ReservationStatus.EXPIRED; }
     public void confirm() { this.status = ReservationStatus.CONFIRMED; }
 }

@@ -26,6 +26,11 @@ try {
     $sql="select 'users', count(*) from users union all select 'slot',count(*) from slot union all select 'seat',count(*) from seat union all select 'reservation',count(*) from reservation union all select 'payment',count(*) from payment union all select 'payment_recovery',count(*) from payment_recovery;"
     & docker exec $containerId psql -h 127.0.0.1 -v ON_ERROR_STOP=1 -U postgres -d gate -c $sql
     if($LASTEXITCODE -ne 0){throw 'Restored schema verification failed'}
+    $history=& docker exec $containerId psql -h 127.0.0.1 -At -U postgres -d gate -c "select to_regclass('public.flyway_schema_history');"
+    if($history -eq 'flyway_schema_history'){
+        & docker exec $containerId psql -h 127.0.0.1 -v ON_ERROR_STOP=1 -U postgres -d gate -c 'select version,type,success from flyway_schema_history order by installed_rank;'
+        if($LASTEXITCODE -ne 0){throw 'Restored migration history verification failed'}
+    }
     Write-Output 'PASS checksum, isolated PostgreSQL restore and application table queries'
 } finally {
     if($containerId){

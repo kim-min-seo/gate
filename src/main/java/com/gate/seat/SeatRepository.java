@@ -9,6 +9,7 @@ import java.util.List;
 public interface SeatRepository extends JpaRepository<Seat, Long> {
     List<Seat> findAllBySlotOrderByLabelAsc(Slot slot);
     long countBySlot(Slot slot);
+    long countBySlotId(Long slotId);
     boolean existsBySlotAndLabel(Slot slot, String label);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     java.util.Optional<Seat> findWithLockById(Long id);

@@ -24,6 +24,12 @@ public class ReservationService {
         this.reservations = reservations; this.slots = slots; this.seats = seats; this.redis = redis; this.payments = payments; this.toss = toss; this.recoveryJobs = recoveryJobs;
     }
     public Slot getSlot(Long id) { return slots.findById(id).orElseThrow(); }
+    @Transactional(readOnly=true)
+    public java.util.List<String> selectedSeatLabels(Long slotId,java.util.List<Long> ids) {
+        return seats.findAllById(ids).stream().filter(seat -> seat.getSlot().getId().equals(slotId))
+                .sorted(java.util.Comparator.comparingInt(Seat::getRowNumber).thenComparing(Seat::getLabel))
+                .map(Seat::getLabel).toList();
+    }
     public Boolean claimIdempotency(Long userId, String key) { return redis.opsForValue().setIfAbsent("gate:idempotency:" + userId + ":" + key, "done", Duration.ofMinutes(10)); }
 
     @Transactional
@@ -130,6 +136,7 @@ public class ReservationService {
 
     @Transactional
     public void ensureSeatInventory(Long slotId) {
+        if (seats.countBySlotId(slotId) >= 100) return;
         var slot=slots.findByIdForUpdate(slotId).orElseThrow();
         var existing=seats.findAllBySlotOrderByLabelAsc(slot);
         if(existing.size()>=100) return;
@@ -159,7 +166,7 @@ public class ReservationService {
         var item = reservations.findById(id).orElseThrow();
         entityManager.refresh(item);
         if (!item.isExpired()) return;
-        item.cancel();
+        item.expire();
         if (item.getSeat() != null) item.getSeat().release();
         item.getSlot().increaseRemaining();
     }

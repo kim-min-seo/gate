@@ -44,6 +44,7 @@ public class ReservationController {
         String payload = slotId + "|" + String.join(",", seatIds.stream().map(String::valueOf).toList()) + "|" + userId;
         redis.opsForValue().set("gate:payment:order:" + orderId, payload, Duration.ofMinutes(10));
         model.addAttribute("slot", service.getSlot(slotId)); model.addAttribute("seatIds", seatIds);
+        model.addAttribute("seatLabels",service.selectedSeatLabels(slotId,seatIds));
         model.addAttribute("orderId", orderId); model.addAttribute("amount", seatIds.size() * 10000);
         return "payment/checkout";
     }

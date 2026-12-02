@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [ main ]
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -21,13 +24,88 @@ jobs:
         run: docker compose up -d postgres redis
       - name: Wait for dependencies
         run: |
+          ready=false
           for i in {1..30}; do
-            docker compose exec -T postgres pg_isready -U gate -d gate && break
+            if docker compose exec -T postgres pg_isready -h 127.0.0.1 -U gate -d gate; then ready=true; break; fi
             sleep 2
           done
+          test "$ready" = true
+          ready=false
           for i in {1..30}; do
-            docker compose exec -T redis redis-cli ping | grep -q PONG && break
+            if docker compose exec -T redis redis-cli ping | grep -q PONG; then ready=true; break; fi
             sleep 2
           done
+          test "$ready" = true
       - name: Run tests
-        run: chmod +x gradlew && ./gradlew test --no-daemon --console=plain
+        run: chmod +x gradlew && ./gradlew test bootJar --no-daemon --console=plain
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: build/reports/tests/test/
+      - name: Stop dependencies
+        if: always()
+        run: docker compose down
+
+  release-check:
+    name: Gate release checks
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      GATE_IMAGE: gate:ci
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Build and start isolated HTTPS demo
+        run: |
+          cat > "$RUNNER_TEMP/gate-ci.env" <<'ENV'
+          SITE_ADDRESS=localhost
+          DB_PASSWORD=ci-only-disposable-password
+          TOSS_CLIENT_KEY=test_gck_ci_placeholder
+          TOSS_SECRET_KEY=test_gsk_ci_placeholder
+          ENV
+          docker compose --env-file "$RUNNER_TEMP/gate-ci.env" -p gate-ci -f compose.demo.yml -f compose.verify.yml build --pull
+          docker compose --env-file "$RUNNER_TEMP/gate-ci.env" -p gate-ci -f compose.demo.yml -f compose.verify.yml up -d --no-build --wait --wait-timeout 150
+          mkdir -p backups/predeploy
+          docker cp gate-ci-proxy-1:/data/caddy/pki/authorities/local/root.crt backups/predeploy/caddy-root.crt
+      - name: Verify HTTPS, checkout, CSRF and access rules
+        run: python3 scripts/verify-demo.py
+      - name: Verify Redis-backed session after restart
+        run: |
+          docker compose --env-file "$RUNNER_TEMP/gate-ci.env" -p gate-ci -f compose.demo.yml -f compose.verify.yml restart redis app
+          docker compose --env-file "$RUNNER_TEMP/gate-ci.env" -p gate-ci -f compose.demo.yml -f compose.verify.yml up -d --no-build --wait --wait-timeout 150
+          python3 scripts/verify-demo.py --after-restart
+      - name: Verify schema and restore a backup into an isolated database
+        run: |
+          set -euo pipefail
+          docker exec -i gate-ci-postgres-1 psql -U gate -d gate -v ON_ERROR_STOP=1 < scripts/verify-schema.sql
+          docker exec gate-ci-postgres-1 pg_dump -U gate -d gate -Fc > "$RUNNER_TEMP/gate-ci.dump"
+          docker exec gate-ci-postgres-1 createdb -U gate gate_restore
+          docker exec -i gate-ci-postgres-1 pg_restore -U gate -d gate_restore --exit-on-error --no-owner --no-privileges < "$RUNNER_TEMP/gate-ci.dump"
+          docker exec -i gate-ci-postgres-1 psql -U gate -d gate_restore -v ON_ERROR_STOP=1 < scripts/verify-schema.sql
+          docker exec -i gate-ci-postgres-1 psql -qAt -F '|' -U gate -d gate_restore -v ON_ERROR_STOP=1 < scripts/audit-reservations.sql > "$RUNNER_TEMP/gate-ci-audit"
+          awk -F '|' '$2 != 0 {print; failed=1} END {exit (NR == 0 || failed)}' "$RUNNER_TEMP/gate-ci-audit"
+      - name: Scan deployed app and service images
+        run: |
+          set -euo pipefail
+          scanner='ghcr.io/aquasecurity/trivy@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb'
+          docker volume create gate-ci-trivy-cache
+          failed=0
+          for image in gate:ci gate-postgres:demo gate-redis:demo gate-caddy:demo; do
+            echo "Scanning $image"
+            docker save "$image" -o "$RUNNER_TEMP/gate-scan.tar"
+            if ! docker run --rm -v "$RUNNER_TEMP/gate-scan.tar:/scan.tar:ro" -v gate-ci-trivy-cache:/cache "$scanner" \
+              image --cache-dir /cache --input /scan.tar --scanners vuln --severity HIGH,CRITICAL \
+              --ignore-unfixed --exit-code 1 --timeout 5m --no-progress; then
+              failed=1
+            fi
+          done
+          exit "$failed"
+      - name: Remove isolated CI containers
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/gate-ci.env" ]; then
+            docker compose --env-file "$RUNNER_TEMP/gate-ci.env" -p gate-ci -f compose.demo.yml -f compose.verify.yml down --volumes
+          fi

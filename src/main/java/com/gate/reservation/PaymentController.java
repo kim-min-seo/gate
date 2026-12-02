@@ -9,6 +9,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 @Controller
 public class PaymentController {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(PaymentController.class);
     private final StringRedisTemplate redis;
     private final TossPaymentService toss;
     private final ReservationService reservations;
@@ -53,7 +54,9 @@ public class PaymentController {
             recovery.resolve(orderId);
             redis.delete("gate:payment:order:" + orderId);
             attributes.addFlashAttribute("message", "테스트 결제가 승인되고 예약이 확정되었습니다.");
-        } catch (RuntimeException e) { attributes.addFlashAttribute("message", recorded ? "결제 결과를 확인 중입니다. 중복 결제하지 말고 내 예약에서 상태를 확인해 주세요." : "결제 요청을 처리하지 못했습니다. 내 예약에서 상태를 확인하고 다시 시도해 주세요."); }
+        } catch (RuntimeException e) {
+            log.warn("Payment approval incomplete recoveryRecorded={} errorType={}", recorded, e.getClass().getSimpleName());
+            attributes.addFlashAttribute("message", recorded ? "결제 결과를 확인 중입니다. 중복 결제하지 말고 내 예약에서 상태를 확인해 주세요." : "결제 요청을 처리하지 못했습니다. 내 예약에서 상태를 확인하고 다시 시도해 주세요."); }
         return "redirect:/slots";
     }
 

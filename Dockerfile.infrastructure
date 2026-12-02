@@ -1,0 +1,8 @@
+FROM postgres:17-alpine AS postgres
+RUN apk upgrade --no-cache
+
+FROM redis:8-alpine AS redis
+RUN apk upgrade --no-cache
+
+FROM caddy:2-alpine AS caddy
+RUN apk upgrade --no-cache

@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>요청 안내 | Gate</title><link rel="stylesheet" href="/css/style.css"></head>
+<body><main class="container narrow"><p class="eyebrow">GATE</p><section class="card">
+<h1 th:if="${status == 429}">요청이 너무 많습니다</h1>
+<p th:if="${status == 429}">잠시 기다린 뒤 다시 시도해 주세요.</p>
+<h1 th:unless="${status == 429}" th:text="${status == 404 ? '페이지를 찾을 수 없습니다' : (status == 403 ? '요청을 확인해 주세요' : '요청을 완료하지 못했습니다')}">요청 안내</h1>
+<p>접근 권한 또는 일시적인 연결 문제일 수 있습니다. 예약 중이었다면 내 예약에서 처리 상태를 먼저 확인해 주세요.</p>
+<p th:text="'응답 코드: ' + ${status}">응답 코드</p>
+<p><a href="/my-reservations">내 예약 확인</a> · <a href="/slots">예약 화면으로</a> · <a href="/login">다시 로그인</a></p>
+</section></main></body></html>
