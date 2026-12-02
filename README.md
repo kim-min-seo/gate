@@ -79,7 +79,7 @@ HTTP 검증은 브라우저 JavaScript 실행이나 PG 인증 화면 조작을 �
 배포 준비 완료 여부는 [배포 승인 기준](docs/predeployment-runbook.md#배포-승인-기준)으로 판단합니다.
 
 - [배포·업데이트·복구 절차](docs/predeployment-runbook.md)
-- [배포 전 검증 결과와 남은 확인](docs/validation/predeployment-2026-11-05.md)
+- [배포 전 검증 결과와 남은 확인](docs/validation/2026-12-02-predeployment.md)
 - [개발 중 검증 기록](docs/validation/2026-11-05.md)
 
 시연용 Compose는 DB·Redis·앱 포트를 호스트에 공개하지 않고 Caddy의 80/443만 공개합니다. 실제 클라우드 계정·도메인 연결·외부 HTTPS 접속은 별도 배포 작업입니다. 실결제 운영, 가상계좌 입금 웹훅, 부분 환불, 다중 앱 운영은 현재 지원 범위에 포함하지 않습니다.

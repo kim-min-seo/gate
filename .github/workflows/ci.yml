@@ -77,6 +77,8 @@ jobs:
           docker compose --env-file "$RUNNER_TEMP/gate-ci.env" -p gate-ci -f compose.demo.yml -f compose.verify.yml restart redis app
           docker compose --env-file "$RUNNER_TEMP/gate-ci.env" -p gate-ci -f compose.demo.yml -f compose.verify.yml up -d --no-build --wait --wait-timeout 150
           python3 scripts/verify-demo.py --after-restart
+      - name: Check 200 HTTPS checkout requests and seat integrity
+        run: python3 scripts/verify-checkout-load.py --project gate-ci
       - name: Verify schema and restore a backup into an isolated database
         run: |
           set -euo pipefail
