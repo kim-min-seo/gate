@@ -93,6 +93,21 @@ public class ReservationService {
     }
 
     @Transactional
+    public java.util.List<Long> beginPaymentCheckout(Long slotId, java.util.List<Long> selected,
+                                                     Long userId, String orderId, int autoCount) {
+        var ids = beginCheckout(slotId, selected, userId, orderId, autoCount);
+        String payload = slotId + "|" + ids.stream().map(String::valueOf)
+                .collect(java.util.stream.Collectors.joining(",")) + "|" + userId;
+        try {
+            redis.opsForValue().set("gate:payment:order:" + orderId, payload, Duration.ofMinutes(10));
+        } catch (org.springframework.dao.DataAccessException failure) {
+            // Throw before commit to roll back the new hold and any previous hold replacement.
+            throw new IllegalStateException("결제를 준비하지 못했습니다. 잠시 후 다시 시도해 주세요.", failure);
+        }
+        return ids;
+    }
+
+    @Transactional
     public java.util.List<Long> beginCheckout(Long slotId, java.util.List<Long> selected, Long userId, String orderId, int autoCount) {
         var slot=slots.findByIdForUpdate(slotId).orElseThrow();
         if(!slot.getStartsAt().isAfter(java.time.LocalDateTime.now())) throw new IllegalStateException("지난 시간대입니다.");

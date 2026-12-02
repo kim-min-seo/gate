@@ -17,8 +17,10 @@ from collections import Counter
 from pathlib import Path
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--project', required=True, choices=['gate-ci','gate-final-local'])
+parser.add_argument('--project', required=True, help='An isolated gate-ci or gate-final-local Compose project.')
 args = parser.parse_args()
+if not re.fullmatch(r'gate-ci(?:-[a-z0-9]+)*|gate-final-local', args.project):
+    parser.error('Use a reserved validation project name.')
 BASE = os.environ.get('GATE_VERIFY_URL', 'https://localhost:18443')
 url = urllib.parse.urlsplit(BASE)
 if url.scheme != 'https' or url.hostname != 'localhost' or url.path or url.port is None:
