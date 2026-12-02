@@ -1,8 +1,28 @@
+# Recompile the binaries flagged by Trivy with the patched Go toolchain.
+FROM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS go-toolchain
+ENV CGO_ENABLED=0 GOTOOLCHAIN=local
+
+FROM go-toolchain AS gosu-build
+RUN --mount=type=cache,target=/go/pkg/mod \
+    GOBIN=/out go install github.com/tianon/gosu@29b939aa5bd4dc588af765b8248f6e39150d2565
+
+FROM go-toolchain AS caddy-build
+RUN --mount=type=cache,target=/go/pkg/mod \
+    go mod download github.com/caddyserver/caddy/v2@v2.11.9 \
+    && cp -R /go/pkg/mod/github.com/caddyserver/caddy/v2@v2.11.9 /src \
+    && chmod -R u+w /src
+WORKDIR /src
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    go get golang.org/x/net@v0.62.0 \
+    && go build -trimpath -o /out/caddy ./cmd/caddy
+
 FROM postgres:17-alpine AS postgres
 RUN apk upgrade --no-cache
+COPY --from=gosu-build /out/gosu /usr/local/bin/gosu
 
 FROM redis:8-alpine AS redis
 RUN apk upgrade --no-cache
 
-FROM caddy:2-alpine AS caddy
+FROM caddy:2.11.9-alpine AS caddy
 RUN apk upgrade --no-cache
+COPY --from=caddy-build /out/caddy /usr/bin/caddy
